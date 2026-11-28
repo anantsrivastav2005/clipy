@@ -7,7 +7,7 @@ import { transcribe } from "../src/index.js";
 import { transcribeAssemblyAI } from "../src/providers/assemblyai.js";
 import { transcribeDeepgram } from "../src/providers/deepgram.js";
 import { transcribeElevenLabs } from "../src/providers/elevenlabs.js";
-import { transcribeGemini } from "../src/providers/gemini.js";
+import { GeminiTranscript, transcribeGemini } from "../src/providers/gemini.js";
 import { ProviderError, requestJson } from "../src/providers/http.js";
 import { transcribeOpenAICompatible } from "../src/providers/openai.js";
 import { audioInput, fakeServer, formData, json, tempDir, wavSeconds, type FakeServer } from "./helpers.js";
@@ -288,6 +288,24 @@ describe("elevenlabs", () => {
 });
 
 describe("gemini", () => {
+  it("rejects timestamps with empty components", () => {
+    for (const start of ["", " ", "1:", ":30", "1::5", " : "]) {
+      const result = GeminiTranscript.safeParse({
+        segments: [{ start, end: 2, text: "x" }],
+      });
+      expect(result.success, `Expected ${JSON.stringify(start)} to be rejected`).toBe(false);
+    }
+  });
+
+  it("accepts valid Gemini timestamp formats", () => {
+    for (const start of ["12", "12.5s", "1:02.5", "01:00:00", " 3 "]) {
+      const result = GeminiTranscript.safeParse({
+        segments: [{ start, end: 20, text: "x" }],
+      });
+      expect(result.success, `Expected ${JSON.stringify(start)} to be accepted`).toBe(true);
+    }
+  });
+
   function reply(obj: unknown) {
     return { candidates: [{ content: { parts: [{ text: typeof obj === "string" ? obj : JSON.stringify(obj) }] } }] };
   }
